@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Wordforge — Ember Run</title>
+<style>
+  :root{
+    --bg:#14100d; --panel:#221a14; --panel2:#2c2118; --ink:#f7ead9; --muted:#c9ab8a;
+    --ember:#ff8a3d; --ember2:#ffb347; --gold:#ffd166; --good:#7ee08a; --bad:#ff6b6b;
+    --tile:#3a2b1e; --tile-edge:#57402a; --sel:#ff8a3d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:radial-gradient(120% 90% at 50% 0%, #33241a 0%, var(--bg) 60%);color:var(--ink);
+    font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif; min-height:100%;}
+  body{display:flex;justify-content:center;padding:14px 12px 28px;}
+  #app{width:100%;max-width:460px;}
+  header{text-align:center;margin:4px 0 10px;}
+  h1{margin:0;font-size:34px;letter-spacing:2px;font-weight:900;
+     background:linear-gradient(180deg,#ffe3b3,#ff8a3d 70%,#e85d1f);-webkit-background-clip:text;background-clip:text;color:transparent;
+     text-shadow:0 2px 18px rgba(255,138,61,.25);}
+  .tag{color:var(--muted);font-size:13px;margin-top:2px;letter-spacing:.4px;}
+  .hud{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 8px;}
+  .stat{background:var(--panel);border:1px solid #3d2c1e;border-radius:14px;padding:8px 6px;text-align:center;}
+  .stat .k{font-size:10px;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase;}
+  .stat .v{font-size:22px;font-weight:800;line-height:1.15;}
+  .stat .v small{font-size:12px;color:var(--muted);font-weight:600;}
+  #timeV.danger{color:var(--bad);animation:pulse .5s infinite alternate;}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.12)}}
+  .barwrap{background:var(--panel);border:1px solid #3d2c1e;border-radius:14px;padding:8px 12px;margin-bottom:8px;}
+  .barrow{display:flex;align-items:center;gap:10px;margin:4px 0;}
+  .barrow .lab{font-size:10px;letter-spacing:1.4px;color:var(--muted);width:52px;text-transform:uppercase;}
+  .bar{flex:1;height:10px;background:#171008;border-radius:99px;overflow:hidden;}
+  .bar>i{display:block;height:100%;width:0%;border-radius:99px;transition:width .25s ease;}
+  #heatFill{background:linear-gradient(90deg,#e85d1f,#ffb347,#ffd166);}
+  #lvlFill{background:linear-gradient(90deg,#3fae6a,#7ee08a);}
+  .barrow .num{font-size:12px;color:var(--muted);width:74px;text-align:right;font-variant-numeric:tabular-nums;}
+  body.fever #heatFill{animation:feverGlow .4s infinite alternate;}
+  @keyframes feverGlow{from{filter:brightness(1)}to{filter:brightness(1.7)}}
+  #wordbar{min-height:56px;background:var(--panel2);border:1px dashed #5a4230;border-radius:16px;
+    display:flex;align-items:center;justify-content:center;gap:4px;padding:8px;margin-bottom:10px;position:relative;overflow:hidden;}
+  #wordbar .ph{color:var(--muted);font-size:14px;text-align:center;padding:0 8px;}
+  .wletter{font-size:26px;font-weight:900;width:34px;height:40px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#ffb347,#ff8a3d);color:#2a1607;border-radius:9px;animation:pop .16s ease;}
+  @keyframes pop{from{transform:scale(.6) translateY(6px);opacity:0}to{transform:scale(1);opacity:1}}
+  #wordbar.shake{animation:shake .35s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  #msg{position:absolute;right:10px;top:6px;font-size:12px;font-weight:700;}
+  #grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;touch-action:none;user-select:none;-webkit-user-select:none;}
+  .tile{aspect-ratio:1;border:none;border-radius:16px;cursor:pointer;position:relative;
+    background:linear-gradient(180deg,#463322,var(--tile));color:var(--ink);
+    font-size:clamp(24px,8vw,34px);font-weight:900;letter-spacing:1px;
+    box-shadow:0 4px 0 #1d130b, inset 0 1px 0 rgba(255,255,255,.08);
+    transition:transform .12s ease, background .12s ease, box-shadow .12s ease;}
+  .tile:active{transform:translateY(2px);}
+  .tile.ember{background:linear-gradient(180deg,#8a4a16,#6e3510);color:var(--gold);
+    box-shadow:0 4px 0 #2a1607, 0 0 14px rgba(255,170,60,.45), inset 0 1px 0 rgba(255,255,255,.15);}
+  .tile.ember::after{content:"✦";position:absolute;top:3px;right:7px;font-size:12px;color:var(--gold);}
+  .tile.sel{background:linear-gradient(180deg,#ffb347,var(--sel));color:#2a1607;transform:scale(1.07);
+    box-shadow:0 4px 0 #8a4a16,0 0 18px rgba(255,138,61,.65);}
+  .tile.hint{outline:3px solid var(--good);outline-offset:-3px;animation:pulse .4s infinite alternate;}
+  .tile.spawn{animation:spawn .3s ease;}
+  @keyframes spawn{from{transform:scale(.5) rotate(-6deg);opacity:0}to{transform:scale(1);opacity:1}}
+  .controls{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:8px;margin-top:12px;}
+  button.act{border:none;border-radius:14px;padding:15px 6px;font-size:16px;font-weight:800;cursor:pointer;letter-spacing:.5px;}
+  #clearBtn{background:var(--panel2);color:var(--muted);border:1px solid #4a3826;}
+  #hintBtn{background:var(--panel2);color:var(--gold);border:1px solid #4a3826;}
+  #submitBtn{background:linear-gradient(180deg,#ffb347,#f2761f);color:#2a1607;box-shadow:0 4px 0 #8a4a16;}
+  #submitBtn:disabled{filter:grayscale(.7) brightness(.7);box-shadow:none;}
+  .row2{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;}
+  .chip{background:var(--panel);border:1px solid #3d2c1e;border-radius:99px;padding:6px 12px;font-size:13px;color:var(--muted);}
+  .chip b{color:var(--ink);}
+  #soundBtn{background:var(--panel);color:var(--muted);border:1px solid #3d2c1e;border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer;}
+  #found{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;min-height:28px;}
+  .found-chip{background:#2c2118;border:1px solid #4a3826;color:var(--gold);border-radius:99px;padding:4px 10px;font-size:13px;font-weight:700;animation:pop .2s ease;}
+  .float{position:fixed;font-weight:900;color:var(--gold);pointer-events:none;z-index:30;text-shadow:0 2px 8px rgba(0,0,0,.6);
+    animation:floatUp 1s ease forwards;}
+  @keyframes floatUp{from{transform:translateY(0) scale(1);opacity:1}to{transform:translateY(-64px) scale(1.25);opacity:0}}
+  .overlay{position:fixed;inset:0;background:rgba(10,6,3,.82);display:flex;align-items:center;justify-content:center;z-index:40;padding:18px;}
+  .card{background:linear-gradient(180deg,#2e2117,#211810);border:1px solid #5a4230;border-radius:22px;max-width:420px;width:100%;
+    padding:26px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.55);animation:pop .25s ease;}
+  .card h2{margin:0 0 6px;font-size:30px;letter-spacing:1px;}
+  .card p{color:var(--muted);line-height:1.55;font-size:15px;margin:8px 0;}
+  .card .rules{text-align:left;margin:14px auto;max-width:330px;color:var(--ink);font-size:14.5px;line-height:1.9;}
+  .bigbtn{background:linear-gradient(180deg,#ffb347,#f2761f);color:#2a1607;border:none;border-radius:16px;
+    padding:16px 34px;font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 5px 0 #8a4a16;margin-top:10px;}
+  .grade{font-size:74px;font-weight:900;line-height:1;color:var(--gold);text-shadow:0 4px 24px rgba(255,190,80,.4);}
+  .hidden{display:none !important;}
+  footer{text-align:center;color:#8a6f52;font-size:12px;margin-top:16px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>WORDFORGE</h1>
+    <div class="tag">EMBER RUN · forge words · feed the fire</div>
+  </header>
+
+  <div class="hud">
+    <div class="stat"><div class="k">Score</div><div class="v" id="scoreV">0</div></div>
+    <div class="stat"><div class="k">Time</div><div class="v" id="timeV">2:00</div></div>
+    <div class="stat"><div class="k">Combo</div><div class="v" id="comboV">×1.0</div></div>
+  </div>
+
+  <div class="barwrap">
+    <div class="barrow"><span class="lab">Heat</span><div class="bar"><i id="heatFill"></i></div><span class="num" id="heatNum">cold</span></div>
+    <div class="barrow"><span class="lab" id="lvlLab">Level 1</span><div class="bar"><i id="lvlFill"></i></div><span class="num" id="lvlNum">0 / 300</span></div>
+  </div>
+
+  <div id="wordbar"><span class="ph">Tap or drag across neighbouring letters to forge a word</span><span id="msg"></span></div>
+
+  <div id="grid" aria-label="letter grid"></div>
+
+  <div class="controls">
+    <button class="act" id="clearBtn">Clear</button>
+    <button class="act" id="submitBtn" disabled>FORGE IT</button>
+    <button class="act" id="hintBtn">Hint · 3</button>
+  </div>
+
+  <div class="row2">
+    <span class="chip">Best <b id="bestV">0</b></span>
+    <span class="chip">Words <b id="wordsV">0</b></span>
+    <button id="soundBtn">Sound: on</button>
+  </div>
+
+  <div id="found"></div>
+  <footer>Longer words = more heat. Full heat = FEVER, double points.<br>✦ ember tiles pay bonus. Beat the level target for +10 seconds.</footer>
+</div>
+
+<div class="overlay" id="startOv">
+  <div class="card">
+    <h2>🔥 Wordforge</h2>
+    <p>Two minutes. One forge. How hot can you get it?</p>
+    <div class="rules">
+      👆 Tap or drag through neighbouring letters<br>
+      🔨 Forge real words, 3+ letters<br>
+      🌡️ Every word heats the forge — full heat = <b>FEVER ×2</b><br>
+      ✦ Ember tiles pay bonus points<br>
+      ⚡ Chain words fast to build your combo<br>
+      🎯 Hit the level target for <b>+10 seconds</b>
+    </div>
+    <button class="bigbtn" id="startBtn">START FORGING</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endOv">
+  <div class="card">
+    <div class="grade" id="gradeV">B</div>
+    <h2 id="endTitle">The forge cools…</h2>
+    <p id="endStats"></p>
+    <p id="endBest"></p>
+    <button class="bigbtn" id="againBtn">FORGE AGAIN</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ embedded dictionary (curated, offline) ============ */
+const WORDS = ("cat dog bird fish lion bear wolf frog duck goat deer mouse horse snake tiger zebra monkey rabbit turtle spider " +
+"apple banana grape lemon melon peach pear plum berry mango kiwi orange cherry bread butter cheese milk egg rice cake candy honey sugar salt pepper " +
+"sun moon star sky cloud rain snow wind storm thunder rainbow ocean river lake mountain forest desert island beach valley cliff cave stone rock sand " +
+"fire water earth air flame ember spark smoke ash coal gold silver iron steel copper diamond pearl ruby crystal glass wood paper " +
+"king queen prince crown castle knight dragon wizard witch giant dwarf elf fairy ghost monster robot pirate treasure map key door tower bridge village city farm garden " +
+"happy sad angry brave kind funny silly smart quick slow strong weak bright dark light heavy soft hard rough smooth sharp sweet sour bitter fresh clean dirty " +
+"run jump swim fly dance sing play read write draw paint build break catch throw kick climb fall stand sit sleep wake dream laugh cry smile shout whisper " +
+"red blue green yellow purple pink brown black white gray orange violet scarlet amber ivory coral teal " +
+"one two three four five six seven eight nine ten first second third " +
+"hand foot head eye ear nose mouth tooth tongue neck arm leg finger toe heart brain bone blood skin hair face " +
+"book page story song music drum guitar piano violin trumpet flute bell clock watch phone camera computer game ball toy kite balloon train plane boat ship car bike bus road street " +
+"morning night today tomorrow winter summer spring autumn monday friday january august " +
+"love hope dream wish luck magic power energy spirit soul mind idea word letter number shape circle square triangle line point " +
+"table chair bed lamp window floor wall roof kitchen bathroom bedroom school hospital shop market park zoo museum library theater " +
+"shirt dress shoe hat coat glove scarf boot sock ring necklace bracelet " +
+"tea coffee juice soda soup salad pizza pasta burger taco sushi noodle pancake cookie muffin " +
+"tree flower leaf grass root branch seed rose tulip daisy sunflower pine oak maple " +
+"ant bee butterfly ladybug snail worm crab shrimp octopus shark whale dolphin penguin owl eagle falcon " +
+"train travel journey adventure quest voyage sail hike camp picnic party birthday holiday wedding " +
+"teacher doctor nurse farmer baker artist singer actor writer reader leader friend family mother father sister brother baby child people person man woman " +
+"big small tall short long wide narrow thick thin deep shallow high low fast slow early late young old new " +
+"good bad great best worst right wrong true false same different easy hard simple " +
+"make take give find keep let begin seem help talk turn start show hear play move live bring happen write sit stand lose pay meet " +
+"forge hammer anvil metal blade shield arrow spear armor helmet battle victory defeat glory honor courage " +
+"winter frost freeze melt boil steam vapor mist fog dew hail breeze gust cyclone tornado volcano earthquake flood drought " +
+"planet comet meteor galaxy universe telescope astronaut rocket satellite orbit lunar solar cosmic nebula asteroid " +
+"anchor harbor sailor captain compass lantern beacon tide wave shore coast coral lagoon " +
+"velvet silk cotton linen leather marble granite bronze brass tin lead zinc " +
+"puzzle riddle secret mystery clue shadow mirror echo silence thunder lightning rainbow aurora " +
+"harvest meadow prairie canyon glacier tundra jungle savanna oasis lagoon reef atoll " +
+"banquet feast picnic brunch supper dinner lunch breakfast snack dessert appetizer " +
+"violin cello banjo harp oboe clarinet trumpet trombone saxophone accordion harmonica " +
+"castle dungeon moat drawbridge turret battlement throne scepter jewel gemstone amulet talisman " +
+"meadow brook stream waterfall rapids current whirlpool iceberg snowflake icicle frostbite " +
+"candle lantern torch bonfire campfire fireplace chimney hearth furnace kiln oven stove " +
+"basket bucket barrel crate sack pouch wallet purse backpack suitcase luggage trunk " +
+"needle thread button zipper ribbon lace velvet satin denim wool flannel " +
+"pepper ginger garlic onion potato carrot tomato cucumber lettuce cabbage spinach broccoli " +
+"almond walnut peanut cashew hazelnut chestnut acorn pinecone seedling sprout blossom " +
+"falcon hawk raven crow sparrow robin finch heron stork crane pelican flamingo ostrich " +
+"beaver otter badger raccoon skunk porcupine hedgehog squirrel chipmunk marmot wombat koala panda " +
+"tempo rhythm melody harmony chorus verse bridge refrain anthem ballad lullaby serenade " +
+"canvas easel palette pigment charcoal pastel crayon marker pencil eraser ruler scissors glue tape " +
+"abacus compass protractor telescope microscope binoculars magnifier prism lens mirror " +
+"harbor lighthouse pier dock marina ferry barge tugboat sailboat rowboat canoe kayak raft " +
+"summit ridge slope plateau basin gorge ravine cavern grotto tunnel mine quarry " +
+"blizzard monsoon hurricane typhoon cyclone tempest downpour drizzle shower sprinkle " +
+"orchard vineyard grove thicket hedgerow pasture barnyard stable corral paddock " +
+"jubilee carnival festival parade circus fairground carousel ferris fireworks confetti " +
+"alchemy potion elixir antidote remedy tonic vaccine serum plasma enzyme protein vitamin " +
+"gravity magnet circuit battery voltage current resistor capacitor transistor diode laser radar sonar " +
+"pyramid temple shrine cathedral basilica chapel monastery abbey synagogue mosque pagoda " +
+"glacier iceberg avalanche blizzard tundra permafrost fjord inlet strait channel peninsula cape " +
+"quilt blanket pillow mattress hammock cradle crib bunk futon sofa armchair ottoman " +
+"skillet saucepan kettle teapot coffeepot toaster blender mixer oven microwave refrigerator freezer " +
+"walnut almond pecan pistachio macadamia hazelnut chestnut cashew peanut coconut " +
+"jasmine lavender rosemary thyme basil oregano parsley cilantro mint sage dill fennel " +
+"quartz topaz garnet opal jade onyx agate jasper turquoise sapphire emerald amethyst").split(/\s+/);
+const DICT = new Set(WORDS.map(w=>w.toUpperCase()));
+/* morphological variants so valid player words are rarely rejected */
+for (const w of [...DICT]){
+  const add=v=>{ if(v.length<=10) DICT.add(v); };
+  add(w+"S");
+  if(/(S|X|Z|CH|SH)$/.test(w)) add(w+"ES");
+  if(/[^AEIOU]Y$/.test(w)){ add(w.slice(0,-1)+"IES"); add(w.slice(0,-1)+"IED"); add(w.slice(0,-1)+"ILY"); }
+  if(w.endsWith("E")){ add(w.slice(0,-1)+"ING"); add(w+"D"); add(w.slice(0,-1)+"ER"); }
+  else { add(w+"ING"); add(w+"ED"); add(w+"ER"); }
+  add(w+"LY"); add(w+"NESS"); add(w+"EST");
+}
+const PREFIX = new Set();
+for (const w of DICT) for (let i=1;i<w.length;i++) PREFIX.add(w.slice(0,i));
+
+/* ============ game state ============ */
+const N = 5;
+const LETTER_BAG = "EEEEEEEEAAAAAAAIIIIIIOOOOOOUUUUNNNNNNRRRRRRTTTTTTLLLLSSSSDDDDGGGBBCCMMPPFFHHVVWWYYKJXQZ";
+const VOWELS = "AEIOU";
+const $ = id => document.getElementById(id);
+const gridEl=$("grid"), wordbar=$("wordbar"), msgEl=$("msg");
+
+let S = null;
+function freshState(){
+  return { tiles:[], sel:[], score:0, time:120, level:1, levelStart:0, target:300,
+           heat:0, feverUntil:0, combo:1, lastWordAt:0, hints:3, used:new Set(),
+           words:0, bestWord:"", playing:false, dragging:false, sound:true, tick:null };
+}
+let best = 0;
+try{ best = parseInt(localStorage.getItem("wordforge_best")||"0",10)||0; }catch(e){}
+$("bestV").textContent = best;
+
+/* ============ audio (WebAudio, no assets) ============ */
+let AC=null;
+function beep(freq,dur,type,vol,when){
+  if(!S || !S.sound) return;
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const t = AC.currentTime + (when||0);
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type||"sine"; o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(vol||0.12,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+(dur||0.12));
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t+(dur||0.12)+0.02);
+  }catch(e){}
+}
+const sfx = {
+  pick(){ beep(520+S.sel.length*40,.07,"triangle",.08); },
+  good(len){ [523,659,784,1047].slice(0,2+Math.min(2,len-3)).forEach((f,i)=>beep(f,.14,"triangle",.12,i*.06)); },
+  bad(){ beep(160,.18,"sawtooth",.07); },
+  level(){ [523,659,784,1047,1319].forEach((f,i)=>beep(f,.16,"triangle",.12,i*.07)); },
+  fever(){ [784,988,1175,1568].forEach((f,i)=>beep(f,.2,"square",.05,i*.05)); },
+  end(){ [659,523,392].forEach((f,i)=>beep(f,.25,"triangle",.12,i*.14)); }
+};
+
+/* ============ board generation (planted words => always playable) ============ */
+function rnd(a){ return a[Math.floor(Math.random()*a.length)]; }
+function neighbours(i){
+  const r=Math.floor(i/N), c=i%N, out=[];
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+    if(!dr&&!dc)continue; const rr=r+dr, cc=c+dc;
+    if(rr>=0&&rr<N&&cc>=0&&cc<N) out.push(rr*N+cc);
+  }
+  return out;
+}
+function plantWord(tiles, word){
+  for(let attempt=0; attempt<40; attempt++){
+    let path=[Math.floor(Math.random()*N*N)], ok=true;
+    for(let k=1;k<word.length;k++){
+      const opts=neighbours(path[path.length-1]).filter(i=>!path.includes(i));
+      if(!opts.length){ ok=false; break; }
+      path.push(rnd(opts));
+    }
+    if(!ok) continue;
+    // don't clobber a different planted letter too often
+    let clash=0;
+    path.forEach((idx,k)=>{ if(tiles[idx] && tiles[idx]!==word[k]) clash++; });
+    if(clash>1) continue;
+    path.forEach((idx,k)=>tiles[idx]=word[k]);
+    return true;
+  }
+  return false;
+}
+function makeBoard(){
+  for(let gen=0; gen<60; gen++){
+    const tiles=new Array(N*N).fill("");
+    const pool=WORDS.filter(w=>w.length>=4&&w.length<=7);
+    for(let p=0;p<7;p++) plantWord(tiles, rnd(pool).toUpperCase());
+    for(let i=0;i<tiles.length;i++) if(!tiles[i]) tiles[i]=LETTER_BAG[Math.floor(Math.random()*LETTER_BAG.length)];
+    // guarantee vowels
+    let v=tiles.filter(t=>VOWELS.includes(t)).length;
+    while(v<6){ const i=Math.floor(Math.random()*tiles.length); if(!VOWELS.includes(tiles[i])){ tiles[i]=rnd(VOWELS); v++; } }
+    const board=tiles.map(ch=>({ch, ember:false}));
+    if(countFindable(board)>=12) return board;
+  }
+  // fallback (extremely unlikely)
+  return Array.from({length:N*N},()=>({ch:LETTER_BAG[Math.floor(Math.random()*LETTER_BAG.length)],ember:false}));
+}
+function findWords(board, limit){
+  const found=new Map(); // word -> path
+  const used=new Array(N*N).fill(false);
+  function dfs(i, word, path){
+    if(found.size>=limit) return;
+    const w=word+board[i].ch;
+    if(w.length>=3 && DICT.has(w) && !found.has(w)) found.set(w,[...path,i]);
+    if(w.length>=8 || !PREFIX.has(w)) return;
+    used[i]=true;
+    for(const nb of neighbours(i)) if(!used[nb]) dfs(nb,w,[...path,i]);
+    used[i]=false;
+  }
+  for(let i=0;i<N*N;i++){ used.fill(false); dfs(i,"",[]); if(found.size>=limit) break; }
+  return found;
+}
+function countFindable(board){ return findWords(board,40).size; }
+function sprinkleEmbers(count){
+  S.tiles.forEach(t=>t.ember=false);
+  const idx=[...S.tiles.keys()].sort(()=>Math.random()-.5).slice(0,count);
+  idx.forEach(i=>S.tiles[i].ember=true);
+}
+
+/* ============ rendering ============ */
+function renderGrid(spawn){
+  gridEl.innerHTML="";
+  S.tiles.forEach((t,i)=>{
+    const b=document.createElement("button");
+    b.className="tile"+(t.ember?" ember":"")+(S.sel.includes(i)?" sel":"")+(spawn?" spawn":"");
+    b.textContent=t.ch; b.dataset.i=i; b.setAttribute("aria-label","letter "+t.ch);
+    gridEl.appendChild(b);
+  });
+}
+function renderWord(){
+  const word=S.sel.map(i=>S.tiles[i].ch).join("");
+  wordbar.querySelectorAll(".wletter,.ph").forEach(e=>e.remove());
+  if(!word){
+    const ph=document.createElement("span"); ph.className="ph";
+    ph.textContent = S.playing ? "Tap or drag across neighbouring letters" : "Press START FORGING";
+    wordbar.prepend(ph);
+  }else{
+    [...word].forEach(ch=>{ const s=document.createElement("span"); s.className="wletter"; s.textContent=ch; wordbar.appendChild(s); });
+  }
+  $("submitBtn").disabled = !(S.playing && word.length>=3);
+  return word;
+}
+function renderHUD(){
+  $("scoreV").textContent=S.score;
+  const total=Math.max(0,Math.ceil(S.time));
+  const m=Math.floor(total/60), s=total%60;
+  const tv=$("timeV"); tv.textContent=m+":"+String(s).padStart(2,"0");
+  tv.classList.toggle("danger", S.playing && S.time<=15);
+  $("comboV").textContent="×"+S.combo.toFixed(1);
+  $("heatFill").style.width=Math.min(100,S.heat)+"%";
+  const fever = performance.now()<S.feverUntil;
+  document.body.classList.toggle("fever",fever);
+  $("heatNum").textContent = fever ? "🔥 FEVER ×2" : (S.heat<25?"cold":S.heat<55?"warming":S.heat<85?"hot!":"almost!");
+  $("lvlLab").textContent="Level "+S.level;
+  const prog=S.score-S.levelStart;
+  $("lvlFill").style.width=Math.min(100,prog/S.target*100)+"%";
+  $("lvlNum").textContent=prog+" / "+S.target;
+  $("wordsV").textContent=S.words;
+  $("hintBtn").textContent="Hint · "+S.hints;
+}
+function floatText(txt,x,y,size){
+  const el=document.createElement("div"); el.className="float"; el.textContent=txt;
+  el.style.left=x+"px"; el.style.top=y+"px"; el.style.fontSize=(size||22)+"px";
+  document.body.appendChild(el); setTimeout(()=>el.remove(),1050);
+}
+function say(txt,color){
+  msgEl.textContent=txt; msgEl.style.color=color||"var(--gold)";
+  clearTimeout(say._t); say._t=setTimeout(()=>msgEl.textContent="",1600);
+}
+
+/* ============ selection ============ */
+function trySelect(i){
+  if(!S.playing) return;
+  const last=S.sel[S.sel.length-1];
+  if(i===last) return;
+  if(S.sel.length>1 && i===S.sel[S.sel.length-2]){ S.sel.pop(); renderGrid(); renderWord(); return; } // drag back = undo
+  if(S.sel.includes(i)) return;
+  if(last!==undefined && !neighbours(last).includes(i)) return;
+  if(S.sel.length>=10) return;
+  S.sel.push(i); sfx.pick(); renderGrid(); renderWord();
+}
+gridEl.addEventListener("pointerdown",e=>{
+  const t=e.target.closest(".tile"); if(!t) return;
+  e.preventDefault(); S.dragging=true; trySelect(+t.dataset.i);
+});
+gridEl.addEventListener("pointermove",e=>{
+  if(!S.dragging) return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const t=el && el.closest ? el.closest(".tile") : null;
+  if(t) trySelect(+t.dataset.i);
+});
+window.addEventListener("pointerup",()=>{ if(S) S.dragging=false; });
+$("clearBtn").addEventListener("click",()=>{ S.sel=[]; renderGrid(); renderWord(); });
+
+/* ============ scoring ============ */
+const BASE={3:30,4:60,5:110,6:180,7:280,8:400,9:520,10:660};
+function submit(){
+  if(!S.playing) return;
+  const word=S.sel.map(i=>S.tiles[i].ch).join("");
+  if(word.length<3) return;
+  if(S.used.has(word)){ reject("already forged!"); return; }
+  if(!DICT.has(word)){ reject("not in the forge book"); return; }
+
+  const now=performance.now();
+  S.combo = (now-S.lastWordAt<7000 && S.lastWordAt) ? Math.min(3,S.combo+0.5) : 1;
+  S.lastWordAt=now;
+  const embers=S.sel.filter(i=>S.tiles[i].ember).length;
+  const fever=now<S.feverUntil;
+  let pts=Math.round((BASE[Math.min(10,word.length)]||660) * (1+embers*0.5) * S.combo * (fever?2:1));
+  S.score+=pts; S.words++; S.used.add(word);
+  if(word.length>S.bestWord.length) S.bestWord=word;
+
+  // heat: longer words stoke more; full heat ignites fever
+  if(!fever){
+    S.heat=Math.min(100,S.heat+10+word.length*4);
+    if(S.heat>=100){ S.feverUntil=now+10000; S.heat=100; sfx.fever(); say("🔥 FEVER! double points","var(--gold)"); }
+  }
+  sfx.good(word.length);
+  const r=wordbar.getBoundingClientRect();
+  floatText("+"+pts+(fever?" 🔥":""), r.left+r.width/2-24, r.top-6, word.length>=6?30:23);
+  say(word+(embers?" ✦":""),"var(--good)");
+  const chip=document.createElement("span"); chip.className="found-chip"; chip.textContent=word;
+  $("found").prepend(chip);
+
+  // replace used tiles with fresh letters so the board keeps flowing
+  S.sel.forEach(i=>{ S.tiles[i]={ch:LETTER_BAG[Math.floor(Math.random()*LETTER_BAG.length)], ember:false}; });
+  if(countFindable(S.tiles)<8){ // board went stale: replant a word
+    const tiles=S.tiles.map(t=>t.ch);
+    plantWord(tiles, rnd(WORDS.filter(w=>w.length>=4&&w.length<=6)).toUpperCase());
+    tiles.forEach((ch,i)=>S.tiles[i].ch=ch);
+  }
+  if(Math.random()<0.5) sprinkleEmbers(Math.max(2,5-Math.floor(S.level/2)));
+  S.sel=[];
+
+  // level up?
+  if(S.score-S.levelStart>=S.target){
+    S.level++; S.levelStart=S.score; S.target=Math.round(S.target*1.45);
+    S.time+=10; S.hints=Math.min(5,S.hints+1);
+    sfx.level(); say("LEVEL "+S.level+" · +10s ⏱️","var(--gold)");
+    floatText("LEVEL "+S.level+"!", r.left+r.width/2-60, r.top-40, 30);
+  }
+  renderGrid(true); renderWord(); renderHUD();
+}
+function reject(why){
+  sfx.bad(); say(why,"var(--bad)");
+  wordbar.classList.remove("shake"); void wordbar.offsetWidth; wordbar.classList.add("shake");
+  S.combo=1; S.heat=Math.max(0,S.heat-8); S.sel=[];
+  renderGrid(); renderWord(); renderHUD();
+}
+$("submitBtn").addEventListener("click",submit);
+window.addEventListener("keydown",e=>{
+  if(e.key==="Enter") submit();
+  if(e.key==="Backspace"){ S.sel.pop(); renderGrid(); renderWord(); }
+  if(e.key==="Escape"){ S.sel=[]; renderGrid(); renderWord(); }
+});
+$("hintBtn").addEventListener("click",()=>{
+  if(!S.playing || S.hints<=0){ if(S.hints<=0) say("no hints left","var(--bad)"); return; }
+  const found=findWords(S.tiles,60);
+  const options=[...found.entries()].filter(([w])=>!S.used.has(w)).sort((a,b)=>b[0].length-a[0].length);
+  if(!options.length){ say("board is dry — forging fresh letters…","var(--gold)");
+    S.tiles=makeBoard(); sprinkleEmbers(4); S.sel=[]; renderGrid(true); renderWord(); return; }
+  S.hints--; S.sel=[];
+  const [word,path]=options[Math.floor(Math.random()*Math.min(5,options.length))];
+  renderGrid(); renderWord(); renderHUD();
+  path.forEach((idx,k)=>setTimeout(()=>{
+    const el=gridEl.children[idx]; if(el) el.classList.add("hint");
+    setTimeout(()=>el&&el.classList.remove("hint"),1400);
+  },k*160));
+  say("try a "+word.length+"-letter word…","var(--good)");
+});
+$("soundBtn").addEventListener("click",()=>{
+  S.sound=!S.sound; $("soundBtn").textContent="Sound: "+(S.sound?"on":"off");
+});
+
+/* ============ game flow ============ */
+function start(){
+  const sound=S?S.sound:true;
+  S=freshState(); S.sound=sound; S.playing=true;
+  S.tiles=makeBoard(); sprinkleEmbers(4);
+  $("found").innerHTML=""; msgEl.textContent="";
+  $("startOv").classList.add("hidden"); $("endOv").classList.add("hidden");
+  renderGrid(true); renderWord(); renderHUD();
+  clearInterval(S.tick);
+  let last=performance.now();
+  S.tick=setInterval(()=>{
+    const now=performance.now(), dt=(now-last)/1000; last=now;
+    if(!S.playing) return;
+    S.time-=dt;
+    if(now>=S.feverUntil){
+      if(S.feverUntil && S.heat>=100){ S.heat=35; S.feverUntil=0; say("fever over — stoke it again!","var(--muted)"); }
+      S.heat=Math.max(0,S.heat-dt*(2.2+S.level*0.35)); // decay speeds up per level
+    }else{
+      S.heat=Math.max(0,(S.feverUntil-now)/100); // heat bar = fever countdown
+    }
+    if(S.time<=10.5 && Math.ceil(S.time)!==Math.ceil(S.time+dt)) beep(880,.08,"sine",.06);
+    if(S.time<=0){ S.time=0; end(); }
+    renderHUD();
+  },100);
+}
+function end(){
+  S.playing=false; clearInterval(S.tick); sfx.end();
+  const grade = S.score>=2600?"S":S.score>=1800?"A":S.score>=1100?"B":S.score>=550?"C":"D";
+  const title = {S:"🏆 Master of the Forge!",A:"🔥 The forge roars!",B:"⚒️ Solid smithing!",C:"🌡️ Warming up…",D:"🧊 The forge went cold"}[grade];
+  $("gradeV").textContent=grade;
+  $("endTitle").textContent=title;
+  $("endStats").innerHTML="Score <b>"+S.score+"</b> · Level <b>"+S.level+"</b> · <b>"+S.words+"</b> words forged"+
+    (S.bestWord?"<br>Longest word: <b>"+S.bestWord+"</b>":"");
+  if(S.score>best){ best=S.score; try{localStorage.setItem("wordforge_best",String(best));}catch(e){}
+    $("endBest").textContent="🎉 New personal best!"; }
+  else $("endBest").textContent="Personal best: "+best;
+  $("bestV").textContent=best;
+  renderHUD();
+  setTimeout(()=>$("endOv").classList.remove("hidden"),450);
+}
+$("startBtn").addEventListener("click",start);
+$("againBtn").addEventListener("click",start);
+
+/* idle board behind the start card */
+S=freshState(); S.tiles=makeBoard(); sprinkleEmbers(4);
+renderGrid(); renderWord(); renderHUD();
+
+/* tiny test hooks (harmless, used for automated verification) */
+window.Wordforge={ get state(){return S;}, start, submit, trySelect, findWords, DICT };
+</script>
+</body>
+</html>
